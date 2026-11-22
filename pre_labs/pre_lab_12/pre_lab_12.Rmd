@@ -91,7 +91,7 @@ Well, that's a bit underwhelming - a lot of very common (and short) words. This 
 **Task** Run the following code
 
 ```{r}
-data("stop_words")
+data(stop_words)
 
 view(stop_words)
 ```
