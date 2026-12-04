@@ -1,0 +1,49 @@
+---
+title: "final_project"
+author: "Ballard"
+date: "2026-12-04"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+##loading libraries
+```{r}
+library(tidyverse)
+library(janitor)
+```
+
+## QUESTIONS
+
+1. How much does Mike Johnson pay his personnel compared to previous speakers?
+Analysis: This is newsworthy because it is something interesting to note but also because of the early Trump administration’s action with DOGE and how many people were laid off. Since the Republicans own the house during the time frame looked at, in theory they should be continuing that work. I think it could be extra interesting if you look back to before the Trump administration and when the Democrats controlled the house. Especially interesting because I believe Mike Johnson is done once the newly elected representatives are sworn in. 
+
+2. Which party leaders spend more?
+Analysis: Just to see who spends more and how the midterms may alter that as more Democrats are coming in compared to Republicans. Timeliness makes it newsworthy. Have not seen it reported.
+
+3. How do historically red states budgets compare to blue states? 
+Analysis: Updated this question. Rather than looking at a state specifically like Texas look overall. Does the speaker of the house favor their own party more than they do other parties?
+
+4. Is anyone spending significantly more on particular categories than most representatives do?
+Analysis: This is an updated question. This would be interesting to look at to show how the funds are being used. Are their staffs being paid fairly or is the money going somewhere that is less important. 
+
+5. What is the average pay of interns in the House?
+Analysis: This is a new question. Who pays their interns the most and who does the inverse. What party are they? Is there a trend with that?
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+
+##Loading the data and cleaning it
+```{r}
+house_office_expenditures_2026 <- read_csv("data/house_expenditures.csv")
+house_office_expenditures_2026 <- house_office_expenditures_2026 |>
+  clean_names()
+```
+
+##Understanding the dataset
+There are 6,952 different rows and five columns. It looks at the office expenditures of members of the House of Representatives from 2026 between the months of July and September. To answer some of my questions I will need to look beyond to previous years in order to compare and contrast the data to see any common themes. It is not campaign data or anything like that. Like the name of the data suggested, it gives office expenditures like personnel, equipment, travel and many more. The data is easy to understand as the wordings are simple. They also sort it by the type of program. To help make the data easier to read, it required cleaning with the names because of capitalization and the spaces. 
+
+The main thing that needed clarification was what ytd means and what qtd means. Upon review it means "year-to-date" and "quarter-to-date" with the quarter referring to the months specified above.
+
