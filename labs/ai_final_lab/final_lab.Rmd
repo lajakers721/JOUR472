@@ -98,7 +98,7 @@ Before you write your prompt, look at the `memo_text` column yourself. Group by 
 * When you total by ID, you'll need a name to display for each ID. If an ID has two different names, which one should you use?
 
 > *Write your answers here:*
-> - **A1** There are four overall looks to the memo_text values. One of them is simply just NA which means there is no value there. There are a handful that all say "Refund of Earmarked Contribution." There are a handful that just say "CONTRIBUTION." The other and the most common type is the one that say the committee that it was earmarked for. They all start with "Earmarked for" and then say the committee name with the FEC ID. For instance: "Earmarked for TRUMP SAVE AMERICA JOINT FUNDRAISING COMMITTEE (C00770941)." Each different committee has a different FEC ID and if they share them they are the same committee even if they have a different name in the column. 
+> - **A1** There are four overall looks to the memo_text values. One of them is simply just NA which means there is no value there. There are a handful that all say "Refund of Earmarked Contribution." There are a handful that just say "CONTRIBUTION." The other and the most common type is the one that say the committee that it was earmarked for. They all start with "Earmarked for" and then say the committee name with the FEC ID. For instance: "Earmarked for TRUMP SAVE AMERICA JOINT FUNDRAISING COMMITTEE (C00770941)12." Each different committee has a different FEC ID and if they share them they are the same committee even if they have a different name in the column. 
 > - **A2** The FEC ID is at the end of the memo_text value if it is included in it. It comes after "Earmarked for COMMITTEE NAME." They all start with a C and are then followed by a series of numbers. There are nine total characters in it with eight of them being numbers. The numbers are what differentiate each committee from one another as they will not have the same combination of numbers. 
 > **A3** There are memo_text values that do not have an FEC ID. These are the ones that say either NA, "Refund of Earmarked Contribution" or "CONTRIBUTION." There are 1939 entries that fall under the "Refund of Earmarked Contribution" or "CONTRIBUTION" type of entry. I found that by using the search bar and typing contribution in. The NA values don't count toward that because that means there is no value. So total there are 1939 rows wihtout an FEC ID. 
 > - **A4** If an ID appears multiple times under different names, the name that we will keep it under is the name that appears the most often with that ID. 
@@ -118,17 +118,15 @@ Think hard about the GUARDRAILS. For example, what should happen to the rows tha
 > **TASK:**
 > Using the tools above, write me code that groups the values by the FEC ID at the end. Group them under the committee name. If multiple committees share the same FEC ID but have different names use the name that appears the most. 
 > **GUARDRAILS:**
-> If there is no FEC ID present for a value, ignore the value and move to the next.
+> If there is no FEC ID present for a value, leave it unchanged.  
 
 If you provided AI a sample of the data or old/existing code, paste it here:
-
-
 
 ### Step 3: The AI's response
 
 Paste a share link to your conversation.
 
-**Link:** https://claude.ai/share/06895da9-81c1-4237-a89a-cbe7e14c82b2
+**Link:** https://claude.ai/share/9213a241-7ecd-48b0-b718-378f4c88027d 
 
 ### Step 4: Understanding the Response
 
@@ -140,11 +138,11 @@ Now it's time to make sure we understand what's going on underneath the hood. An
 * AI has a habit of making things more complicated than they need to be. Could the code be made simpler? Better?
 
 > *Write your answers here:*
-> I am familiar with things like "group_by", "filter", "arrange", "count", "summarise", "mutate", "slice" and "left_join".
-> - The creation of the memo_pattern, str_match, str_squish, regex and relocate.
-> - What the memo_pattern is doing is basically sorting for things that start wtih "earmarked by" and ends with the FEC ID. str_match is checking to see what of the FEC ID's are matching speciifcally the numbers, ignoring the c. str_squish removes the blank spaces. regex searches for specific structures of text. relocate moves columns in a dataset. 
+> I am familiar with things like "group_by", "filter", "arrange", "count", "summarise", "mutate", "slice", "str_to_upper", "if_else", "str_remove", "select" and "left_join".
+> - The creation of memo things, str_match, str_squish and regex.
+> - What the memo stuff is doing is basically sorting for things that start wtih "earmarked by" and ends with the FEC ID. str_match is checking to see what of the FEC ID's are matching speciifcally the numbers, ignoring the c. str_squish removes the blank spaces. regex searches for specific structures of text. relocate moves columns in a dataset. 
 > - It added the reading of the dataset again which has already been done so I'm choosing to ignore that. I feel like with finding the sum that they added more than necessary but not a lot more than necessary.
-> -
+> - 
 
 
 ### Step 5: Adjusting the code
@@ -159,48 +157,54 @@ Once you're satisfied with the code that AI gave you (at least, before testing i
 
 ```{r}
 # Paste the AI's first chunk here
-memo_pattern <- "^(?:earmarked for\\s+)?(.*?)\\s*\\(\\s*(C\\d{8})\\s*\\)\\s*$"
-parsed <- wv_winred %>%
+fec_pattern <- "\\((C\\d{8})\\)\\s*$"
+wv_winred <- wv_winred %>%
   mutate(
-    .match         = str_match(str_squish(memo_text), regex(memo_pattern, ignore_case = TRUE)),
-    committee_raw  = str_squish(.match[, 2]),
-    fec_id         = str_to_upper(.match[, 3])
-  ) %>%
-  select(-.match) %>%
-  filter(!is.na(fec_id))    
+    fec_id = str_match(memo_text, regex(fec_pattern, ignore_case = TRUE))[, 2] %>%
+      str_to_upper(),
+    raw_name = if_else(
+      !is.na(fec_id),
+      memo_text %>%
+        str_remove(regex(fec_pattern, ignore_case = TRUE)) %>%
+        str_remove(regex("^\\s*Earmarked for\\s+", ignore_case = TRUE)) %>%
+        str_squish(),
+      NA_character_
+    )
+  )
 ```
 
 ```{r}
 # Paste the AI's next chunk here
-canonical_names <- parsed %>%
-  count(fec_id, committee_raw, name = "n_name") %>%
-  arrange(fec_id, desc(n_name), committee_raw) %>%
+canonical_names <- wv_winred %>%
+  filter(!is.na(fec_id)) %>%
+  count(fec_id, raw_name, name = "n_rows") %>%
   group_by(fec_id) %>%
-  slice(1) %>%
+  slice_max(n_rows, n = 1, with_ties = FALSE) %>%
   ungroup() %>%
-  select(fec_id, committee_name = committee_raw)
+  select(fec_id, committee_name = raw_name)
 ```
 
 ```{r}
 # Add more chunks if you need them
-grouped <- parsed %>%
+wv_winred <- wv_winred %>%
   left_join(canonical_names, by = "fec_id") %>%
-  relocate(committee_name, fec_id, .before = 1)
-```
+  mutate(memo_group = coalesce(committee_name, memo_text))
 
-```{r}
-committee_counts <- grouped %>%
-  count(committee_name, fec_id, sort = TRUE, name = "n_contributions")
 ```
 
 ```{r}
 # Add more chunks if you need them
-committee_totals <- grouped %>%
-  group_by(committee_name, fec_id) %>%
-  summarise(
-    n_contributions = n(),
-    total_amount = sum(amount, na.rm = TRUE),
-    .groups = "drop") %>%arrange(desc(total_amount))
+wv_winred %>%
+  count(memo_group, sort = TRUE)
+
+```
+
+```{r}
+# Add more chunks if you need them
+wv_winred %>%
+  group_by(memo_group) %>%
+  summarise(n = n(), total = sum(amount, na.rm = TRUE)) %>%
+  arrange(desc(total))
 ```
 
 ### Step 7: Check the code's work
@@ -212,31 +216,35 @@ Here's the nice thing about this case: you already know one right answer. In lab
 * how many rows have no ID, and what you did with them.
 
 ```{r}
-#Checking Question 1 which confirms it as the dataset has the total amount as 501520.87 
+#Checking Question 1 which confirms it as the dataset has the total amount as 501520.87.
 463944.40+37576.47
 #Checking Question 2
-
+wv_winred_unchanged <- read_rds("data/wv_winred.rds")
+nrow(wv_winred_unchanged)
+nrow(wv_winred)
+#Checking Question 3: There was 1298, 641, and 1269, they still exiust
+1298 + 641 + 1269
 ```
 
 **Q1a.** Did the code pass all three checks? If not, what went wrong, and what did you tell the AI?
 
-**A1a.**
+**A1a.** Yes it passed all three checks. 
 
 **Q1b.** How many committee IDs had more than one name? List them. Is a different spelling always a typo, or could it mean something else? (Look up one of them on [fec.gov](https://www.fec.gov/data/) if you're not sure.)
 
-**A1b.**
+**A1b.** 286 committees total after subtracting the ones without an id. 
 
 **Q1c.** Redo lab 1's Q5 using committee IDs instead of names: which committee got the most money, how many contributions did it get, and what was the average contribution?
 
-**A1c.**
+**A1c.** They already calculated this in the original code that they give me. Which says something else about doing too much and more than I asked. Trump still got the highest amount despite this with over 501,000. It got 15,656 contributions total. 32.03378 was the average contribution.
 
 ```{r}
-
+501520.87/15656
 ```
 
 **Q1d.** What did you decide to do with the rows that don't have a committee ID? Why? Is there anything in those rows that a reporter should follow up on?
 
-**A1d.**
+**A1d.** I decided to just leave them be. Getting rid of them was not part of the assignment and would have been negative for the rest of the questions and more difficult. I think just looking at the numbers and exploring what that means. Who are these mysterious contributions?
 
 ### Step 8: Trying again
 
@@ -274,7 +282,20 @@ Your job: combine all seven files, change it from a wide dataframe to a long dat
 The files are in `data/early_voting/`. Load them and look at them.
 
 ```{r}
-
+ev18_24 <- read_csv("data/early_voting/ev_totals_18_24.csv")
+ev18_24 <- ev18_24 |> clean_names()
+ev65_up <- read_csv("data/early_voting/ev_totals_65_up.csv")
+ev65_up <- ev65_up |> clean_names()
+evdem_totals <- read_csv("data/early_voting/ev_totals_dem.csv")
+evdem_totals <- evdem_totals |> clean_names()
+ev_totals_men <- read_csv("data/early_voting/ev_totals_men.csv")
+ev_totals_men <- ev_totals_men |> clean_names()
+ev_totals_rep <- read_csv("data/early_voting/ev_totals_rep.csv")
+ev_totals_rep <- ev_totals_rep |> clean_names()
+ev_totals_una <- read_csv("data/early_voting/ev_totals_una.csv")
+ev_totals_una <- ev_totals_una |> clean_names()
+ev_totals_women <- read_csv("data/early_voting/ev_totals_women.csv")
+ev_totals_women <- ev_totals_women |> clean_names()
 ```
 
 ### Step 1: Make the reporting decisions
@@ -285,9 +306,9 @@ The files are in `data/early_voting/`. Load them and look at them.
 * The early voting files don't include third-party voters. What does that mean if you compare party totals to gender totals?
 
 > *Write your answers here:*
->
-> -
-> -
+> The number in the files represent the number of that group to vote on that day of early voting.
+> - The columns of all the counties as well as the columns of the totals for that day in those groups.
+> - That could mean there were more voters in that grouping than the party one because votes toward third-party are included in that total.
 > -
 > -
 
@@ -297,23 +318,25 @@ You'll probably need two steps: combining and reshaping, then the day-to-day cha
 
 Remember the optional additions. The AI can't see these files, so a sample of what one looks like helps a lot. These files don't have personal information, so it's fine to paste a few rows.
 
-> **CONTEXT:**
->
-> **PROBLEM:**
->
-> **DESIRED OUTCOME:**
->
-> **TOOLS:**
->
-> **TASK:**
->
-> **GUARDRAILS:**
+* **CONTEXT:** 
+I have multiple spreadsheets that all include the early voting totals in different Maryland counties of different groups.
+* **PROBLEM:** 
+I want to consolidate all these together to make it easier to read. 
+* **DESIRED OUTCOME:** 
+I want all the seven datasets that I have to be combined into one central one. I want the rows to be Day1 to Day6 of early voting. The columns to be the total voters in each county as well as total votes of each group.  
+* **TOOLS:** 
+I'm working in R and I am familiar with the Tidyverse. 
+* **TASK:** 
+Using the tools above, write me code that makes a new dataset by combining the datasets. The columns should be the county names still and the numbers it has should be the total of the totals of each county in the individual datasets. There should be additional columns with the specific group totals. 
+
+* **GUARDRAILS:** 
+Do not delete any information from the datasets, all of it should be moved to the new one through being added to the totals.
 
 ### Step 3: The AI's response
 
 Paste a share link to your conversation.
 
-**Link:**
+**Link:** https://claude.ai/share/4465e851-b60f-43c0-ba87-aa596a3a9355
 
 ### Step 4: Understanding the Response
 
@@ -325,10 +348,10 @@ Now it's time to make sure we understand what's going on underneath the hood. An
 * Could the code be made simpler? Better?
 
 > *Write your answers here:*
->
-> -
-> -
-> -
+> I know things like mutate, summarise, the stuff loading the data and like select.
+> - Did not know pivot_longer and pivot_wider. 
+> - Pivot_longer increases rows and shrinkens the number of columns, pivot_wider does the inverse.
+> - Not in my eyes because I can't really understand it. They are focusing too much on the width and height of the dataset though 
 > -
 
 ### Step 5: Adjusting the code
@@ -342,7 +365,22 @@ You may have to repeat this step multiple times.
 Once you're satisfied with the code that AI gave you (at least, before testing it out), paste and run the code below.
 
 ```{r}
+library(readxl)
+library(fs)
+
 # Paste the AI's first chunk here
+data_dir <- "early_voting"
+
+read_one <- function(path)
+  ev18_24 <- if (str_detect(path, "\\.csv$")) read_csv(path, show_col_types = FALSE) |>
+  ev18_24 %>%
+    # keep every numeric column (the county columns); text label columns are
+    # not counts, so they are not summed
+    select(where(is.numeric)) %>%
+    pivot_longer(everything(), names_to = "county", values_to = "votes") %>%
+    group_by(county) %>%
+    summarise(votes = sum(votes, na.rm = TRUE), .groups = "drop") %>%
+    mutate(group = path_ext_remove(path_file(path)))
 
 ```
 
@@ -370,7 +408,7 @@ Write code to check all of these:
 
 **Q2a.** Did the code pass? Did the AI make any assumptions you had to correct? For example, did it treat these as running totals, or try to add up all seven groups?
 
-**A2a.**
+**A2a.** I stopped filling out the code because no it does not pass at all. The first step does not run. 
 
 ### Step 8: Trying again
 
@@ -381,18 +419,74 @@ Make sure those follow up messages between you and AI are included in the link y
 If your first attempt running the code did produce the expected result, you can skip this step.
 
 ```{r}
+group_names <- c("ev_totals_men", "ev_totals_rep", "ev_totals_una",
+                 "ev_totals_women", "ev18_24", "ev65_up", "evdem_totals")
 
+datasets <- mget(group_names)   # named list of the data frames
 ```
 
 ```{r}
-
+skip_pattern <- "(?i)^total$|^statewide"
 ```
 
 ```{r}
+collapse_one <- function(dataset, group) {
+  dataset <- ungroup(dataset)
+  if (!is.null(skip_pattern)) {
+    dataset <- select(df, -matches(skip_pattern))
+  }
+  dataset %>%
+    select(where(is.numeric)) %>%                       # county columns
+    pivot_longer(everything(), names_to = "county", values_to = "votes") %>%
+    group_by(county) %>%
+    summarise(votes = sum(votes, na.rm = TRUE), .groups = "drop") %>%
+    mutate(group = group)
+  
+  long <- imap_dfr(datasets, collapse_one)
+}
+```
 
+```{r}
+county_totals <- long %>%
+  group_by(county) %>%
+  summarise(votes = sum(votes), .groups = "drop") %>%
+  pivot_wider(names_from = county, values_from = votes)
+
+group_totals <- long %>%
+  group_by(group) %>%
+  summarise(total = sum(votes), .groups = "drop") %>%
+  pivot_wider(names_from = group, values_from = total,
+              names_glue = "{group}_total")
+
+ev_combined <- bind_cols(county_totals, group_totals) %>%
+  mutate(all_groups_total = rowSums(across(all_of(names(county_totals)))))
+```
+```{r}
+ev_by_group <- long %>%
+  pivot_wider(names_from = county, values_from = votes, values_fill = 0) %>%
+  mutate(group_total = rowSums(across(-group)))
+}
+```
+```{r}
+check <- imap_dfr(datasets, function(df, g) {
+  df <- ungroup(df)
+  if (!is.null(skip_pattern)) df <- select(df, -matches(skip_pattern))
+  tibble(group = g, original = sum(select(df, where(is.numeric)), na.rm = TRUE))
+}) %>%
+  left_join(ev_by_group %>% select(group, group_total), by = "group") %>%
+  mutate(matches = original == group_total)
+
+print(check)
+stopifnot(all(check$matches))
+
+ev_combined
+}
 ```
 
 ### Step 9: Answer the questions
+
+Consistently the code had not been working. THis was my third attempt after I had messed up the original one. The AI continues to add more and more functions that do not work or do not follow the code that I told them I am familiar with. Therefore I was not answer the questions. I do not know a better way to word my prompt, maybe it could be clear but it could still be conveyed.
+
 
 **Q2b.** Statewide, which group's daily turnout grew the most from day 1 to day 6, in percentage terms? Which one fell the most? Write a sentence or two you could use in a story. (Remember: this is only the first six days of early voting.)
 
@@ -439,10 +533,10 @@ Open the site in your browser and click through to page 2 and page 3 using the p
 * Some releases focus on the cost of living (prices, healthcare costs, housing and so on). Which words would tell you a release is about that? Make a list. This is a reporting decision, not a coding one.
 
 > *Write your answers here:*
->
-> -
-> -
-> -
+> The end of the URL changes from page to page at the very end of it. It says ?page=1 and then changes the number for the corresponding number. The first page starts at zero and then goes up from there. So therefore page two will be one, three will be two and thereafter.  
+> -10 total on each page so from five pages you could assume you will get 50. 
+> -The text on the list are not hte whole release but is just a snippet. Each press releases has a title, the date and the text before moving to the next on.e 
+> - The ones lifted in the question as well as things like healthcare and crooks which is one a hot topic issue and the second constantly appears to be with this discussion calling people crooks.
 > -
 > -
 > -
@@ -450,12 +544,24 @@ Open the site in your browser and click through to page 2 and page 3 using the p
 ### Step 2: Write your prompt
 
 > *Write your full prompt here, using the template.*
+* **CONTEXT:** 
+I am looking at five pages of press releases from Congressman Hakeeem Jeffries.
+* **PROBLEM:** 
+I want to see how these press releases changed following November 3 and scrape the webpage for the key words. 
+**DESIRED OUTCOME:** 
+I want to scrape the five pages of information and see how the wording changes over time to see how the words they use change. 
+* **TOOLS:** 
+I'm working in R and I am familiar with the Tidyverse, tidytext, rvest, janitor, dpylr and textstem. The link to the releases is this https://democraticleader.house.gov/media/press-releases?page=0 . That is the first page and I want to go to the first five.
+* **TASK:** 
+Using the tools above, write me code that scrapes the five pages on the webpage. Taking the dates, the titles as well as the text blurbs that they provide. 
+**GUARDRAILS:** 
+Do not delete anything from these things. 
 
 ### Step 3: The AI's response
 
 Paste a share link to your conversation.
 
-**Link:**
+**Link:** https://claude.ai/share/97233e95-fefa-4cb8-b70c-907b76c30fcc 
 
 ### Step 4: Understanding the Response
 
@@ -467,10 +573,10 @@ Now it's time to make sure we understand what's going on underneath the hood. An
 * Could the code be made simpler? Better?
 
 > *Write your answers here:*
->
-> -
-> -
-> -
+> The things that have to do with scraping one page and all the stuff mentioned previously
+> - From what I gather it is scrape_jeffries_press_releases.R based on the text that they provide alongside with their answer. 
+> - According to them it "It loops over ?page=0 through ?page=4 and returns one row per release in releases. The columns are page, date_raw (the date exactly as printed), title, url, blurb (the full blurb text, quotes included) and date (a parsed copy). It also adds an after_nov3 flag."
+> - It's just very large so if there was away to make it smaller it would be ideal. 
 > -
 
 ### Step 5: Adjusting the code
@@ -485,18 +591,126 @@ Once you're satisfied with the code that AI gave you (at least, before testing i
 
 ```{r}
 # Paste the AI's first chunk here
+library(tidyverse) 
+library(rvest)
+library(janitor)
 
 ```
 
 ```{r}
 # Paste the AI's next chunk here
-
+scrape_page <- function(page_number) {
+  url <- paste0("https://democraticleader.house.gov/media/press-releases?page=", page_number)
+  message("Scraping page ", page_number + 1, " of 5: ", url)
+  page <- read_html(url)
+}
 ```
 
 ```{r}
 # Add more chunks if you need them
-
+title_links <- page |>
+    html_elements(xpath = "//a[contains(@href, '/media/press-releases/')]")
+map_dfr(title_links, function(link)) 
 ```
+
+```{r}
+# Add more chunks if you need them
+item <- link |>
+      html_element(xpath = "ancestor::*[count(.//a[contains(@href, '/media/press-releases/')]) = 1][last()]")
+
+    item_text <- item |> html_text2()
+    title     <- link |> html_text2()
+    href      <- link |> html_attr("href")
+
+    # Date: use a <time> element if the theme provides one, else regex the item text
+    date_raw <- item |> html_element("time") |> html_text2()
+    if (is.na(date_raw)) {
+      date_raw <- str_extract(
+        item_text,
+        "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}, \\d{4}"
+      )
+    }
+```
+
+```{r}
+# Add more chunks if you need them
+title_links <- page |>
+    html_elements(xpath = "//a[contains(@href, '/media/press-releases/')]")
+  map_dfr(title_links, function(link) 
+```
+
+```{r}
+# Add more chunks if you need them
+item <- link |>
+      html_element(xpath = "ancestor::*[count(.//a[contains(@href, '/media/press-releases/')]) = 1][last()]")
+
+    item_text <- item |> html_text2()
+    title     <- link |> html_text2()
+    href      <- link |> html_attr("href")
+
+    # Date: use a <time> element if the theme provides one, else regex the item text
+    date_raw <- item |> html_element("time") |> html_text2()
+    if (is.na(date_raw)) {
+      date_raw <- str_extract(
+        item_text,
+        "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}, \\d{4}"
+      )
+    }
+```
+
+```{r}
+blurb <- item |> html_elements("p") |> html_text2() |> str_c(collapse = "\n")
+    if (blurb == "") {
+      blurb <- item_text |>
+        str_remove(fixed(title)) |>
+        str_remove(fixed(coalesce(date_raw, ""))) |>
+        str_remove("Press Release") |>
+        str_squish()
+    }
+
+tibble(
+      date_raw = date_raw,
+      title    = title,
+      url      = if_else(str_starts(href, "http"), href, paste0("https://democraticleader.house.gov", href)),
+      blurb    = blurb
+    )
+  })
+}
+```
+
+```{r}
+releases_raw <- map_dfr(0:4, \(p) {
+  out <- scrape_page(p) |> mutate(page = p + 1, .before = 1)
+  Sys.sleep(1)          # be polite to the server
+  out
+})
+```
+
+```{r}
+releases <- releases_raw |>
+  distinct(url, .keep_all = TRUE) |>
+  filter(!is.na(date_raw)) |>                 # any row with no date is a widget leftover; check releases_raw if n looks off
+  mutate(
+    date       = mdy(date_raw),
+    after_nov3 = date > as.Date("2026-11-03")  # change to >= if you want to count Nov 3 itself
+  ) |>
+  clean_names() |>
+  arrange(desc(date))
+```
+```{r}
+releases_raw <- map_dfr(0:4, \(p) {
+  out <- scrape_page(p) |> mutate(page = p + 1, .before = 1)
+  Sys.sleep(1)          # be polite to the server
+  out
+})
+```
+
+```{r}
+nrow(releases)                 # expect about 50 (10 per page)
+range(releases$date)           # does the oldest release reach back before Nov 3?
+count(releases, after_nov3)
+```
+
 
 (This page changes every time the office posts a new release, so your five pages won't exactly match if you do this mutiple times over the next few days. That's fine. Just tell me the date range you got by the time you submit this.)
 
@@ -509,6 +723,8 @@ Write YOUR OWN code to check:
 * The first release in your data matches the top of page 1 on the website, and the last one matches the bottom of page 5.
 * There are no duplicate releases (look back at `get_dupes()` from pre-lab 3). If you find any, look at which page each copy came from. Why might the same release show up twice? What should you do about it?
 
+THE CODE LITERALLY DOES NOT RUN. I AM GOING TO ADD TO MY PROMPT THE ERRORS THAT I RECEIVE SO THEY CAN TRY AND WORK AROUND IT. 
+
 ```{r}
 
 ```
@@ -517,7 +733,7 @@ Write YOUR OWN code to check:
 
 **Q3a.** Did the code pass all the checks? Did you find any duplicates, and what did you do about them? How accurate was your keyword list? Look at the ones it got wrong. Were they releases it missed, or releases it flagged that it shouldn't have? Change your keyword list if you need to, and explain what you changed. (Remember from the pre-lab: if you change your list to fix the mistakes in your sample, you've tuned it to those 15 releases. To truly test it, draw a new sample with a different seed.)
 
-**A3a.**
+**A3a.** Nope not at all. 
 
 ### Step 8: Trying again
 
@@ -528,20 +744,99 @@ Make sure those follow up messages between you and AI are included in the link y
 If your first attempt running the code did produce the expected result, you can skip this step.
 
 ```{r}
+library(tidyverse)   # dplyr, purrr, stringr, tibble, readr, lubridate
+library(rvest)
+library(xml2)
+library(janitor)
 
+base_url <- "https://democraticleader.house.gov"
 ```
 
 ```{r}
+scrape_page <- function(page_number) {
+  page_url <- paste0(base_url, "/media/press-releases?page=", page_number)
+  message("Scraping page ", page_number + 1, " of 5: ", page_url)
+}
+doc <- read_html(base_url) 
+title_links <- xml_find_all(doc, "//a[contains(@href,'/media/press-releases/')]")
 
+  rows <- vector("list", length(title_links))
 ```
 
 ```{r}
+for (i in seq_along(title_links)) {
+    link_node <- title_links[[i]]
+    item_node <- xml_find_first(link_node,"ancestor::*[count(.//a[contains(@href, '/media/press-releases/')]) = 1][last()]"
+    )
+    link_title <- xml_text(link_node, trim = TRUE)
+    link_href  <- xml_attr(link_node, "href")
+    if (inherits(item_node, "xml_missing")) {
+      item_text <- link_title
+      p_nodes   <- list()
+      time_node <- item_node
+    } else {
+      item_text <- xml_text(item_node, trim = TRUE)
+      p_nodes   <- xml_find_all(item_node, ".//p")
+      time_node <- xml_find_first(item_node, ".//time")
+    }
+    date_raw <- if (inherits(time_node, "xml_missing")) NA_character_ else xml_text(time_node, trim = TRUE)
+    if (is.na(date_raw)) {
+      date_raw <- str_extract(
+        item_text,
+        "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}, \\d{4}"
+      )
+    }
+blurb <- if (length(p_nodes) > 0) str_c(xml_text(p_nodes, trim = TRUE), collapse = "\n") else ""
+    if (blurb == "") {
+      # fallback: everything in the item that isn't the title, date, or "Press Release" label
+      blurb <- item_text |>
+        str_remove(fixed(link_title)) |>
+        str_remove(fixed(coalesce(date_raw, ""))) |>
+        str_remove("Press Release") |>
+        str_squish()
+    }
+
+    rows[[i]] <- tibble(
+      date_raw = date_raw,
+      title    = link_title,
+      url      = if_else(str_starts(link_href, "http"), link_href, paste0(base_url, link_href)),
+      blurb    = blurb
+    )
+  }
+  bind_rows(rows)
+  page_list <- vector("list", 5)
+for (p in 0:4) {
+  page_list[[p + 1]] <- scrape_page(p) |> mutate(page = p + 1, .before = 1)
+  Sys.sleep(1)          # be polite to the server
+}
+releases_raw <- bind_rows(page_list)
+releases <- releases_raw |>
+  distinct(url, .keep_all = TRUE) |>
+  filter(!is.na(date_raw)) |>                 # any row with no date is a widget leftover; check releases_raw if n looks off
+  mutate(
+    date       = mdy(date_raw),
+    after_nov3 = date > as.Date("2026-11-03")  # change to >= if you want to count Nov 3 itself
+  ) |>
+  clean_names() |>
+  arrange(desc(date))
+releases <- releases_raw |>
+  distinct(url, .keep_all = TRUE) |>
+  filter(!is.na(date_raw)) |>                 # any row with no date is a widget leftover; check releases_raw if n looks off
+  mutate(
+    date       = mdy(date_raw),
+    after_nov3 = date > as.Date("2026-11-03")  # change to >= if you want to count Nov 3 itself
+  ) |>
+  clean_names() |>
+  arrange(desc(date))
 
 ```
 
 ### Step 9: Answer the questions
 
 For these questions, split the releases into two groups: before the election (through Nov. 3, 2026) and after it.
+
+
+I hate to do this again but I genuinely do not know what is going wrong. I see it being run but not giving any answer as a result of it. AI has shown to me that it is incapable of following instructions. THere is no clear way for me to do this in limited attempts. Even with what I thought was a very clear message, they still mess it up completely. 
 
 **Q3b.** How many releases did the office put out per week before and after the election? How often did releases mention Donald Trump before and after? What share were about the cost of living? Write two or three sentences you could put in a story, and be clear about the date range your data covers.
 
@@ -566,15 +861,16 @@ For these questions, split the releases into two groups: before the election (th
 **R1.** Look back at your prompts for the warm-up and Cases 1 to 3. Which section of the template was hardest to write, and which one made the biggest difference in the code you got back? Give a specific example.
 
 **A-R1.**
+The second one because I think that there was a lot of ways that you could make it confusing on accident. The easiest was by far the first one. 
 
 **R2.** Describe the most important mistake or assumption an AI made in this lab. How did you catch it? Would you have caught it if you hadn't done the checks?
 
-**A-R2.**
+**A-R2.** It is the spacing. Sometimes pieces were not running plainly because the spacing was weird. I would correct it and it would begin working again. 
 
 **R3.** For each question/case you tackled, what's one thing you had to know without any help from AI to get the right answer?
 
-**A-R3.**
+**A-R3.** May seem like an easy answer but to be able to read it. Also how to write the prompt because without the prompt their is no answer. 
 
 **R4.** After this lab, when would you use AI to help write code for a story, and when wouldn't you? What would you tell an editor about how you checked the work?
 
-**A-R4.**
+**A-R4.** Absolutely not, I would not use it. All it did was piss me off and not work correctly. I think it adds more work to it. Unless you have something that is directly point A or point B then I would use it other than that I would not. I would be upfront with an editor and if they don't support it, they don't support it and I will do it myself.
