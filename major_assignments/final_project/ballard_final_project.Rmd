@@ -15,25 +15,6 @@ library(tidyverse)
 library(janitor)
 ```
 
-## QUESTIONS
-
-1. How much does Mike Johnson pay his personnel compared to previous speakers?
-Analysis: This is newsworthy because it is something interesting to note but also because of the early Trump administration’s action with DOGE and how many people were laid off. Since the Republicans own the house during the time frame looked at, in theory they should be continuing that work. I think it could be extra interesting if you look back to before the Trump administration and when the Democrats controlled the house. Especially interesting because I believe Mike Johnson is done once the newly elected representatives are sworn in. 
-
-2. Which party leaders spend more?
-Analysis: Just to see who spends more and how the midterms may alter that as more Democrats are coming in compared to Republicans. Timeliness makes it newsworthy. Have not seen it reported.
-
-3. How do historically red states budgets compare to blue states? 
-Analysis: Updated this question. Rather than looking at a state specifically like Texas look overall. Does the speaker of the house favor their own party more than they do other parties?
-
-4. Is anyone spending significantly more on particular categories than most representatives do?
-Analysis: This is an updated question. This would be interesting to look at to show how the funds are being used. Are their staffs being paid fairly or is the money going somewhere that is less important. 
-
-5. What is the average pay of interns in the House?
-Analysis: This is a new question. Who pays their interns the most and who does the inverse. What party are they? Is there a trend with that?
-
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
-
 
 ##Loading the data and cleaning it
 ```{r}
@@ -46,4 +27,85 @@ house_office_expenditures_2026 <- house_office_expenditures_2026 |>
 There are 6,952 different rows and five columns. It looks at the office expenditures of members of the House of Representatives from 2026 between the months of July and September. To answer some of my questions I will need to look beyond to previous years in order to compare and contrast the data to see any common themes. It is not campaign data or anything like that. Like the name of the data suggested, it gives office expenditures like personnel, equipment, travel and many more. The data is easy to understand as the wordings are simple. They also sort it by the type of program. To help make the data easier to read, it required cleaning with the names because of capitalization and the spaces. 
 
 The main thing that needed clarification was what ytd means and what qtd means. Upon review it means "year-to-date" and "quarter-to-date" with the quarter referring to the months specified above.
+
+## QUESTIONS
+
+1. How much does Mike Johnson pay his personnel compared to previous speakers?
+Analysis: This is newsworthy because it is something interesting to note but also because of the early Trump administration’s action with DOGE and how many people were laid off. Since the Republicans own the house during the time frame looked at, in theory they should be continuing that work. I think it could be extra interesting if you look back to before the Trump administration and when the Democrats controlled the house. Especially interesting because I believe Mike Johnson is done once the newly elected representatives are sworn in. 
+
+```{r}
+question_one <- house_office_expenditures_2026
+##Keeps just the Mike Johnson expenditures and also ones that fall under personnel compensation both for staff and interns. 
+mike_johnson <- question_one |>
+  filter(organization == "2026 OFFICE OF THE SPEAKER" & description == "PERSONNEL COMPENSATION")
+
+mike_johnson |> summarise(amount=sum(ytd_amount))
+
+```
+
+**NEWSWORTHY FINDINGS**
+It is interesting to see if there is a difference between the spending of different house speakers and see how it changes. What makes it interesting is in another year you will be able to redo this with a different house leader. Johnson's total is $5327676.
+
+2. Which party leaders spend more?
+Analysis: Just to see who spends more and how the midterms may alter that as more Democrats are coming in compared to Republicans. Timeliness makes it newsworthy. Have not seen it reported.
+
+```{r}
+question_two <- house_office_expenditures_2026
+#making the datasets and only keeping the ones that are not repeats. Office totals factors in all the expenditures and totals them already.  
+scalise_total <- question_two |>
+  filter(organization == "2026 OFFICE OF THE MAJORITY LEADER" & description == "OFFICE TOTALS:")
+jeffries_total <- question_two |>
+  filter(organization == "2026 OFFICE OF THE MINORITY LEADER" & description == "OFFICE TOTALS:")
+
+jeffries_total |> summarise(amount=sum(ytd_amount))
+scalise_total |> summarise(amount=sum((ytd_amount)))
+```
+
+**NEWSWORTHY FINDINGS**
+The reason I thought this was newsworthy was to test and see if primarily if the majority party leader. Like Aidan said in his comment under the original subission, I assumed that the majority leader whose party was control would likely get the most resources as a result of that. What actually ended up being newsworthy was the inverse, the majority leader Scalise used less funds than the minority leader Jeffries did. It is newsworthy because it goes against the expectations that people would have. It is important to note that this is spending of the year thus far, not necessarily the budgets they had. Therefore it might not be true, but usually more spending equals a bigger budget. Potential reasoning could be that the speaker and the majority leader share funds as they are same party. 
+
+3. How do historically red states budgets compare to blue states? 
+Analysis: Updated this question. Rather than looking at a state specifically like Texas look overall. Does the speaker of the house favor their own party more than they do other parties?
+
+```{r}
+question_three <- house_office_expenditures_2026
+red_states <- house_office_expenditures_2026 |>
+  
+blue_states <- house_office_expenditures_2026
+```
+
+**NEWSWORTHY FINDINGS**
+For this question I decided to look at the states with the five highest percentages of Trump votes in 2024 and then for the Democratic the inverse, the states with the lowest percentage. This left the red states as Wyoming, West Virginia, North Dakota, Idaho and Oklahoma. This left the blue states as Vermont, Maryland, Massachusetts, Hawaii and California (I am choosing to ignore DC). 
+
+4. Is anyone spending significantly more on particular categories than most representatives do?
+Analysis: This is an updated question. This would be interesting to look at to show how the funds are being used. Are their staffs being paid fairly or is the money going somewhere that is less important. 
+
+```{r}
+travels_only <- house_office_expenditures_2026 |>
+  filter(description == "TRAVEL")
+other_services_only <- house_office_expenditures_2026 |>
+  filter(description == "OTHER SERVICES")
+rent_only <- house_office_expenditures_2026 |>
+  filter(description == "RENT COMMUNICATION UTILITIES")
+```
+
+**NEWSWORTHY FINDINGS**
+The three specific type of expenditures that I have chosen I think are the most interesting. Travel could tell whether someone is going back and forth a lot. Other services can reveal something shady. Rent can reveal something about one party maybe paying more.
+
+5. What is the average pay of interns in the House?
+Analysis: This is a new question. Who pays their interns the most and who does the inverse. What party are they? Is there a trend with that?
+
+```{r}
+question_five <- house_office_expenditures_2026 |>
+  filter(description == "INTERN ALLOWANCES TOTALS:") |>
+  arrange(desc(ytd_amount))
+question_five
+```
+
+**NEWSWORTHY FINDINGS**
+This is newsworthy because you can discover trends within parties. 
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+
 
