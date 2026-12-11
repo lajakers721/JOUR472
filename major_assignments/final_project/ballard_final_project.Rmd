@@ -38,13 +38,25 @@ question_one <- house_office_expenditures_2026
 ##Keeps just the Mike Johnson expenditures and also ones that fall under personnel compensation both for staff and interns. 
 mike_johnson <- question_one |>
   filter(organization == "2026 OFFICE OF THE SPEAKER" & description == "PERSONNEL COMPENSATION")
-
+##Loads in a dataset from the 2023 year the last full year without Johnson. It takes the report from July of that year to September of that year to make sure the time frame matches for the two datasets. Since Johnson took over in October which is after the time period, he is not included this new dataset. 
+house_office_expenditures_2023 <- read_csv("data/2023_expenditures.csv")
+house_office_expenditures_2023 <- house_office_expenditures_2023 |>
+  clean_names() |>
+##Doing the same sorting
+  filter(organization == "2023 OFFICE OF THE SPEAKER" & sort_subtotal_description == "PERSONNEL COMPENSATION")
+##Loading a dataset for the last Democrat speaker of the house to see if there is a significant party difference. This is Nancy Pelosi who was the speaker before McCarthy. 
+pelosi_2022 <- read_csv("data/pelosi.csv")
+pelosi_2022 <- pelosi_2022 |>
+  clean_names() |>
+  filter(organization == "2022 OFFICE OF THE SPEAKER" & sort_subtotal_description == "PERSONNEL COMPENSATION")
+##Finding the total amount.
 mike_johnson |> summarise(amount=sum(ytd_amount))
-
+house_office_expenditures_2023 |> summarise(amount=sum(amount))
+pelosi_2022 |> summarise(amount=sum(amount))
 ```
 
 **NEWSWORTHY FINDINGS**
-It is interesting to see if there is a difference between the spending of different house speakers and see how it changes. What makes it interesting is in another year you will be able to redo this with a different house leader. Johnson's total is $5327676.
+The code that was run reveals that Johnson has paid his personnel 5,327,676 dollars and that Kevin McCarthy, the speaker that Johnson replaced, paid his personnel 3,497,450 dollars.  A noticeable increase between the two of 1,830,226. It shows that Johnson has paid more than Republicans speakers in the past. In the same time, the previous Democrat that was the speaker Nancy Pelosi's total was 3,714,776 dollars. So of the three McCarthy was the one who spent the least, Pelosi second and Johnson third. Overall though, Republicans have spent more as Johnson's spending is much higher than both Pelosi and McCarthy while Pelosi and McCarthy's are very close to one another in the grand scheme of things. With that, it could be predicted that when the new speaker rolls in that the spending toward personnel compensation will see a decrease.
 
 2. Which party leaders spend more?
 Analysis: Just to see who spends more and how the midterms may alter that as more Democrats are coming in compared to Republicans. Timeliness makes it newsworthy. Have not seen it reported.
@@ -62,7 +74,7 @@ scalise_total |> summarise(amount=sum((ytd_amount)))
 ```
 
 **NEWSWORTHY FINDINGS**
-The reason I thought this was newsworthy was to test and see if primarily if the majority party leader. Like Aidan said in his comment under the original subission, I assumed that the majority leader whose party was control would likely get the most resources as a result of that. What actually ended up being newsworthy was the inverse, the majority leader Scalise used less funds than the minority leader Jeffries did. It is newsworthy because it goes against the expectations that people would have. It is important to note that this is spending of the year thus far, not necessarily the budgets they had. Therefore it might not be true, but usually more spending equals a bigger budget. Potential reasoning could be that the speaker and the majority leader share funds as they are same party. 
+I assumed that the majority leader whose party was in control would likely get the most resources as a result of that and that is easy to assume. What actually ended up being newsworthy was the inverse, the majority leader Scalise used less funds than the minority leader Jeffries did. It goes against the expectations and that is interesting. It is important to note that this is spending of the year thus far, not necessarily the budgets they had. Therefore it might not be true, but usually more spending equals a bigger budget. Potential reasoning could be that the speaker and the majority leader share funds as they are same party. 
 
 3. How do historically red states budgets compare to blue states? 
 Analysis: Updated this question. Rather than looking at a state specifically like Texas look overall. Does the speaker of the house favor their own party more than they do other parties?
@@ -70,22 +82,30 @@ Analysis: Updated this question. Rather than looking at a state specifically lik
 ```{r}
 question_three <- house_office_expenditures_2026
 red_states <- house_office_expenditures_2026 |>
-  
-blue_states <- house_office_expenditures_2026
+  ##Grabbing the data that have the representatives from Wyoming, West Virginia, North DAkota and Idaho (the four states with the highest percentage of Trump votes). 
+  filter(organization == "2026 HON. HARRIET M. HAGEMAN" | organization == "2026 HON. RILEY M. MOORE" | organization == "2026 HON. CAROL D. MILLER" | organization == "2026 HON. JULIE FEDORCHAK" | organization == "2026 HON. RUSS FULCHER" | organization == "2026 HON. MICHAEL K. SIMPSON")
+##Grabbing the data that have the representatives from Vermont, Maryland, Massachusetts, Hawaii and California. Only exception is Mark Tedford who dose not appear in the data or I cannot find him.
+blue_states <- house_office_expenditures_2026 |>
+  filter(organization == "2026 HON. BECCA BALINT" | organization == "2026 HON. ANDY HARRIS" | organization == "2026 HON. JOHNNY OLSZEWSKI JR." | organization == "2026 HON. SARAH ELFRETH" | organization == "2026 HON. GLENN IVEY" | organization == "2026 HON. STENY H. HOYER" | organization == "2026 HON. APRIL MCCLAIN DELANEY" | organization == "2026 HON. KWEISI MFUME" | organization == "2026 HON. JAMIE RASKIN" | organization == "2026 HON. RICHARD R. NEAL" | organization == "2026 HON. JAMES P. MCGOVERN" | organization == "2026 HON. LORI TRAHAN" | organization == "2026 HON. JAKE AUCHINCLOSS" | organization == "2026 HON. KATHERINE M. CLARK" | organization == "2026 HON. SETH MOULTON" | organization == "2026 HON. AYANNA PRESSLEY" | organization == "2026 HON. STEPHEN F. LYNCH" | organization == "2026 HON. WILLIAM R. KEATING" | organization == "2026 HON. ED CASE" | organization == "2026 HON. JILL N. TOKUDA")
+##I plan to take the average seeing the sheer difference in size of the number of representatives.
+
 ```
 
 **NEWSWORTHY FINDINGS**
-For this question I decided to look at the states with the five highest percentages of Trump votes in 2024 and then for the Democratic the inverse, the states with the lowest percentage. This left the red states as Wyoming, West Virginia, North Dakota, Idaho and Oklahoma. This left the blue states as Vermont, Maryland, Massachusetts, Hawaii and California (I am choosing to ignore DC). 
+For this question I decided to look at the states with the four highest percentages of Trump votes in 2024 and then for the Democratic the inverse, the states with the lowest percentage. This left the red states as Wyoming, West Virginia, North Dakota and Idaho. This left the blue states as Vermont, Maryland, Massachusetts and Hawaii (I am choosing to ignore DC). 
 
 4. Is anyone spending significantly more on particular categories than most representatives do?
 Analysis: This is an updated question. This would be interesting to look at to show how the funds are being used. Are their staffs being paid fairly or is the money going somewhere that is less important. 
 
 ```{r}
+#filtering for just travel because it could tell whether someone is traveling a lot
 travels_only <- house_office_expenditures_2026 |>
   filter(description == "TRAVEL")
+#other services has the most potential to reveal something shady that is going on
 other_services_only <- house_office_expenditures_2026 |>
   filter(description == "OTHER SERVICES")
 rent_only <- house_office_expenditures_2026 |>
+#could show that one party is paying more 
   filter(description == "RENT COMMUNICATION UTILITIES")
 ```
 
@@ -103,7 +123,7 @@ question_five
 ```
 
 **NEWSWORTHY FINDINGS**
-This is newsworthy because you can discover trends within parties. 
+The Office of the Speaker and the Office of the Minority Leader are the two individual bodies that pay their interns the most. Office of the Speaker pays 111060.09 and the Office of the Minority Leader pays 105201.30 which makes sense as they really are the heads of the parties. Then it goes Office of the Majority Leader which secures that argument more. Then it goes in order Jasmine Crockett, Robert Garcia, Sara Jacobs, Victoria Spartz, Cliff Bentz, Keith Self, Donald Davis, Cleo Fields, Kat Cammack and Kimberlyn King-Hinds as the next 10. Democrat, Democrat, Democrat, Republican, Republican, Republican, Democrat, Democrat, Republican and Republican is the house breakdown. Split down hte middle. Jacobs and Garcia are both from California. 
 
 This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
 
